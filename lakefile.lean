@@ -399,7 +399,12 @@ private def bridgeOTarget (pkg : Package) (soplexReady : Job FilePath) (src : St
   let oFile := pkg.dir / defaultBuildDir / "ffi" / s!"{stem}.o"
   let srcTarget ← inputTextFile <| pkg.dir / "ffi" / src
   let deps := Job.collectArray #[srcTarget, soplexReady] "bridge inputs"
-  buildFileAfterDep oFile deps fun depFiles => do
+  -- `extraDepTrace := getLeanTrace`: the bridge is compiled against the
+  -- toolchain's `lean.h`, whose inline definitions change between releases
+  -- (v4.38 made `lean_nat_shiftl` header-only). Without the Lean trace a
+  -- toolchain bump reused the old `.o`, and loading `libsoplexffi.so` failed
+  -- with `undefined symbol: lean_nat_shiftl`.
+  buildFileAfterDep oFile deps (extraDepTrace := getLeanTrace) fun depFiles => do
     let srcFile := depFiles[0]!
     let leanInc        := (← getLeanIncludeDir).toString
     let ffiInc         := (pkg.dir / "ffi").toString
