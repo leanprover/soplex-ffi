@@ -81,7 +81,14 @@ def soplexRuntimeLinkArgs : Array String :=
       "-Wl,--start-group",
       (mingwLibDir / "libstdc++.a").toString,
       (mingwLibDir / "libgmpxx.a").toString,
+      -- MSYS2's `gmp.h` declares every GMP function `dllimport`, so the
+      -- objects reference `__imp___gmpq_*`. Until v4.38 the Lean toolchain's
+      -- own GMP satisfied those; now only this static archive is left, and
+      -- lld resolves `__imp_` references to a static definition only once
+      -- the member is loaded. `--whole-archive` loads them all.
+      "-Wl,--whole-archive",
       (mingwLibDir / "libgmp.a").toString,
+      "-Wl,--no-whole-archive",
       "-lmingw32",
       "-lgcc_s",
       "-lmingwex",
