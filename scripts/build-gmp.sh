@@ -81,6 +81,10 @@ tar -xf "${TARBALL}" -C "${BUILD_DIR}"
 
 cd "${SRC_DIR}"
 
+# `-std=gnu17`: GMP 6.3.0's configure probes use pre-C23 function
+# declarations, which GCC 15+ (default `-std=gnu23`, Ubuntu 26.04) rejects,
+# so configure reports "could not find a working compiler".
+#
 # `--with-pic --disable-shared --enable-static` guarantees every object
 # in the resulting `libgmp.a` is position-independent. `--disable-assembly`
 # is intentionally omitted: GMP's hand-tuned asm is the whole point of
@@ -92,7 +96,7 @@ cd "${SRC_DIR}"
   --enable-static \
   --disable-cxx \
   --enable-fat \
-  CFLAGS="-O2 -fPIC"
+  CFLAGS="-O2 -fPIC -std=gnu17"
 
 if command -v nproc >/dev/null 2>&1; then
   JOBS="$(nproc)"

@@ -12,7 +12,7 @@ open System Lake DSL
   `SoplexFFI` module.
 -/
 
-require LPCore from git "https://github.com/leanprover/lp-core" @ "8b6d241bc84e54357aa6628f1b18ff795d53de7e"
+require LPCore from git "https://github.com/leanprover/lp-core" @ "e4fee1520c35548854cff01f7a803dc6e72ab42a"
 
 def macSdkPath : String :=
   "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
@@ -81,7 +81,14 @@ def soplexRuntimeLinkArgs : Array String :=
       "-Wl,--start-group",
       (mingwLibDir / "libstdc++.a").toString,
       (mingwLibDir / "libgmpxx.a").toString,
+      -- MSYS2's `gmp.h` declares every GMP function `dllimport`, so the
+      -- objects reference `__imp___gmpq_*`. Until v4.38 the Lean toolchain's
+      -- own GMP satisfied those; now only this static archive is left, and
+      -- lld resolves `__imp_` references to a static definition only once
+      -- the member is loaded. `--whole-archive` loads them all.
+      "-Wl,--whole-archive",
       (mingwLibDir / "libgmp.a").toString,
+      "-Wl,--no-whole-archive",
       "-lmingw32",
       "-lgcc_s",
       "-lmingwex",
@@ -399,7 +406,12 @@ private def bridgeOTarget (pkg : Package) (soplexReady : Job FilePath) (src : St
   let oFile := pkg.dir / defaultBuildDir / "ffi" / s!"{stem}.o"
   let srcTarget ← inputTextFile <| pkg.dir / "ffi" / src
   let deps := Job.collectArray #[srcTarget, soplexReady] "bridge inputs"
-  buildFileAfterDep oFile deps fun depFiles => do
+  -- `extraDepTrace := getLeanTrace`: the bridge is compiled against the
+  -- toolchain's `lean.h`, whose inline definitions change between releases
+  -- (v4.38 made `lean_nat_shiftl` header-only). Without the Lean trace a
+  -- toolchain bump reused the old `.o`, and loading `libsoplexffi.so` failed
+  -- with `undefined symbol: lean_nat_shiftl`.
+  buildFileAfterDep oFile deps (extraDepTrace := getLeanTrace) fun depFiles => do
     let srcFile := depFiles[0]!
     let leanInc        := (← getLeanIncludeDir).toString
     let ffiInc         := (pkg.dir / "ffi").toString
