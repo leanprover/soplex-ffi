@@ -12,7 +12,7 @@ open System Lake DSL
   `SoplexFFI` module.
 -/
 
-require LPCore from git "https://github.com/leanprover/lp-core" @ "8b6d241bc84e54357aa6628f1b18ff795d53de7e"
+require LPCore from git "https://github.com/leanprover/lp-core" @ "e4fee1520c35548854cff01f7a803dc6e72ab42a"
 
 def macSdkPath : String :=
   "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
